@@ -1,8 +1,9 @@
-2. Password hashing
-
-New file PasswordHasher.swift. Never store the password itself, only a salted hash:
-
-swift
+//
+//  PasswordHasher.swift
+//  Foodie
+//
+//  Created by gael martinez on 11/30/26.
+//
 import CryptoKit
 import Foundation
 

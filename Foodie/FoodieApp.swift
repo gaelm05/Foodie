@@ -12,7 +12,10 @@ import SwiftData
 struct FoodieApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            UserAccount.self,
+            SavedRestaurant.self,
+            UserPreferences.self,
+            MenuItem.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

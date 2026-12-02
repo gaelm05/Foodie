@@ -4,5 +4,227 @@
 //
 //  Created by gael martinez on 11/30/26.
 //
+import SwiftUI
+import SwiftData
+import MapKit
 
-import Foundation
+struct MainTabView: View {
+    let userID: String
+    var onLogout: () -> Void
+
+    var body: some View {
+        TabView {
+            //takes us to restaurant view
+            SavedRestaurantsView(userID: userID)
+                .tabItem { Label("Saved", systemImage: "bookmark.fill") }
+            // reccomendations view
+            RecommendationsView(userID: userID)
+                .tabItem { Label("For You", systemImage: "sparkles") }
+            // profile view
+            ProfileView(userID: userID, onLogout: onLogout)
+                .tabItem { Label("Profile", systemImage: "person.fill") }
+        }
+        .tint(.orange)
+    }
+}
+
+struct SavedRestaurantsView: View {
+    let userID: String
+    @Environment(\.modelContext) private var modelContext
+    @Query private var restaurants: [SavedRestaurant]
+    @State private var showingAdd = false
+
+    init(userID: String) {
+        self.userID = userID
+        _restaurants = Query(
+            filter: #Predicate<SavedRestaurant> { $0.userID == userID },
+            sort: \.dateSaved,
+            order: .reverse
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if restaurants.isEmpty {
+                    ContentUnavailableView(
+                        "No saved restaurants",
+                        systemImage: "bookmark",
+                        description: Text("Tap + to save a place you want to try.")
+                    )
+                } else {
+                    List {
+                        ForEach(restaurants) { restaurant in
+                            NavigationLink {
+                                    RestaurantDetailView(restaurant: restaurant)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(restaurant.name).font(.headline)
+                                        Spacer()
+                                        if restaurant.hasVisited {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .foregroundStyle(.green)
+                                        }
+                                    }
+                                    if !restaurant.cuisine.isEmpty {
+                                        Text(restaurant.cuisine)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.orange)
+                                    }
+                                    if !restaurant.address.isEmpty {
+                                        Text(restaurant.address)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if !restaurant.notes.isEmpty {
+                                        Text(restaurant.notes).font(.footnote)
+                                    }
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button(restaurant.hasVisited ? "Unvisit" : "Visited") {
+                                    restaurant.hasVisited.toggle()
+                                }
+                                .tint(.green)
+                            }
+                        }
+                        .onDelete { offsets in
+                            for index in offsets {
+                                modelContext.delete(restaurants[index])
+                            }
+                        }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                           MenuScanButton(userID: userID)
+                       }
+            .navigationTitle("Want to Try")
+            .toolbar {
+                Button { showingAdd = true } label: { Image(systemName: "plus") }
+            }
+            .sheet(isPresented: $showingAdd) {
+                AddRestaurantView(userID: userID)
+            }
+        }
+    }
+}
+
+struct AddRestaurantView: View {
+    let userID: String
+        @Environment(\.modelContext) private var modelContext
+        @Environment(\.dismiss) private var dismiss
+        @StateObject private var search = PlaceSearchModel()
+
+        @State private var query = ""
+        @State private var pickedName: String?   // set once a suggestion is chosen
+
+        @State private var name = ""
+        @State private var address = ""
+        @State private var cuisine = ""
+        @State private var notes = ""
+        @State private var latitude: Double?
+        @State private var longitude: Double?
+        @State private var phoneNumber: String?
+        @State private var website: String?
+
+        var body: some View {
+            NavigationStack {
+                Form {
+                    Section("Find a restaurant") {
+                        TextField("Search by name", text: $query)
+                            .autocorrectionDisabled()
+                            .onChange(of: query) { _, newValue in
+                                if newValue == pickedName { return }
+                                pickedName = nil
+                                search.update(query: newValue)
+                            }
+
+                        if pickedName == nil {
+                            ForEach(search.suggestions.prefix(6), id: \.self) { suggestion in
+                                Button {
+                                    select(suggestion)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(suggestion.title).foregroundStyle(.primary)
+                                        if !suggestion.subtitle.isEmpty {
+                                            Text(suggestion.subtitle)
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Section("Details") {
+                        TextField("Restaurant name", text: $name)
+                        TextField("Address (optional)", text: $address)
+                        TextField("Cuisine (optional)", text: $cuisine)
+                        TextField("Notes (optional)", text: $notes, axis: .vertical)
+                            .lineLimit(3...6)
+                    }
+                }
+                .navigationTitle("Save Restaurant")
+                .navigationBarTitleDisplayMode(.inline)
+                //gets user permision to use location
+                .onAppear { search.requestLocation() }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            let restaurant = SavedRestaurant(
+                                userID: userID, name: name, address: address,
+                                cuisine: cuisine, notes: notes,
+                                latitude: latitude, longitude: longitude
+                            )
+                            restaurant.phoneNumber = phoneNumber
+                            restaurant.website = website
+                            modelContext.insert(restaurant)
+                            dismiss()
+                        }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+        }
+
+        private func select(_ suggestion: MKLocalSearchCompletion) {
+            Task {
+                guard let item = await search.resolve(suggestion) else { return }
+                let placeName = item.name ?? suggestion.title
+                pickedName = placeName          // set first so onChange ignores the next line
+                query = placeName
+                name = placeName
+                address = item.address?.fullAddress ?? suggestion.subtitle
+                latitude = item.location.coordinate.latitude
+                longitude = item.location.coordinate.longitude
+                phoneNumber = item.phoneNumber
+                website = item.url?.absoluteString
+            }
+        }
+    }
+
+
+struct ProfileView: View {
+    let userID: String
+    var onLogout: () -> Void
+    @State private var showingPreferences = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button("Edit Preferences") { showingPreferences = true }
+                Button("Log Out", role: .destructive, action: onLogout)
+            }
+            .navigationTitle("Profile")
+            .sheet(isPresented: $showingPreferences) {
+                PreferencesView(userID: userID, isEditing: true)
+            }
+        }
+    }
+}

@@ -1,5 +1,14 @@
+//
+//  RecommendationsView.swift
+//  Foodie
+//
+//  Created by gael martinez on 12/1/26.
+//
+
+
 import SwiftUI
 import SwiftData
+import CoreLocation
 
 struct RecommendationsView: View {
     let userID: String
