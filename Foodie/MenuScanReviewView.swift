@@ -6,12 +6,21 @@
 //
 import SwiftUI
 import SwiftData
+import MapKit
 
 struct MenuScanReviewView: View {
     let userID: String
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query private var restaurants: [SavedRestaurant]
+    @StateObject private var search = PlaceSearchModel()
+    @State private var placeQuery = ""
+    @State private var pickedName: String?
+    @State private var pickedAddress = ""
+    @State private var pickedLatitude: Double?
+    @State private var pickedLongitude: Double?
+    @State private var pickedPhone: String?
+    @State private var pickedWebsite: String?
     @State private var dishes: [ScannedDish]
     @State private var selectedRestaurant: SavedRestaurant?
     @State private var addingNew = false
@@ -49,8 +58,38 @@ struct MenuScanReviewView: View {
                     }
 
                     if addingNew {
-                        TextField("Restaurant Name", text: $newName)
-                            .textInputAutocapitalization(.words)
+                        TextField("Search for the restaurant", text: $placeQuery)
+                            .autocorrectionDisabled()
+                            .onChange(of: placeQuery) { _, newValue in
+                                newName = newValue            // manual fallback: typed text becomes the name
+                                if newValue == pickedName { return }
+                                pickedName = nil
+                                pickedAddress = ""
+                                pickedLatitude = nil
+                                pickedLongitude = nil
+                                pickedPhone = nil
+                                pickedWebsite = nil
+                                search.update(query: newValue)
+                            }
+
+                        if pickedName == nil {
+                            ForEach(search.suggestions.prefix(5), id: \.self) { suggestion in
+                                Button { select(suggestion) } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(suggestion.title).foregroundStyle(.primary)
+                                        if !suggestion.subtitle.isEmpty {
+                                            Text(suggestion.subtitle)
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                        } else if !pickedAddress.isEmpty {
+                            Label(pickedAddress, systemImage: "mappin.and.ellipse")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     } else {
                         Picker("Restaurant", selection: $selectedRestaurant) {
                             Text("Choose…").tag(SavedRestaurant?.none)
@@ -94,6 +133,7 @@ struct MenuScanReviewView: View {
             .navigationTitle("Review Menu")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
+                search.requestLocation()
                 if restaurants.isEmpty {
                     addingNew = true
                 } else if selectedRestaurant == nil {
@@ -116,7 +156,10 @@ struct MenuScanReviewView: View {
         let target: SavedRestaurant
         if addingNew {
             let name = newName.trimmingCharacters(in: .whitespaces)
-            target = SavedRestaurant(userID: userID, name: name)
+            target = SavedRestaurant( userID: userID, name: name, address: pickedAddress,
+                                      latitude: pickedLatitude, longitude: pickedLongitude)
+            target.phoneNumber = pickedPhone
+            target.website = pickedWebsite
             modelContext.insert(target)
         } else if let selectedRestaurant {
             target = selectedRestaurant
@@ -132,5 +175,19 @@ struct MenuScanReviewView: View {
             item.restaurant = target
         }
         dismiss()
+    }
+    private func select(_ suggestion: MKLocalSearchCompletion) {
+        Task {
+            guard let item = await search.resolve(suggestion) else { return }
+            let placeName = item.name ?? suggestion.title
+            pickedName = placeName          // set first so onChange ignores the next line
+            placeQuery = placeName
+            newName = placeName
+            pickedAddress = item.address?.fullAddress ?? suggestion.subtitle
+            pickedLatitude = item.location.coordinate.latitude
+            pickedLongitude = item.location.coordinate.longitude
+            pickedPhone = item.phoneNumber
+            pickedWebsite = item.url?.absoluteString
+        }
     }
 }
