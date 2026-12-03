@@ -33,6 +33,17 @@ struct SavedRestaurantsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var restaurants: [SavedRestaurant]
     @State private var showingAdd = false
+    @Query private var allPreferences: [UserPreferences]
+
+    private var myProteins: Set<String> {
+        Set(allPreferences.first { $0.userID == userID }?.proteinPreferences ?? [])
+    }
+
+    private func matchCount(for restaurant: SavedRestaurant) -> Int {
+        restaurant.menuItems.filter { item in
+            !myProteins.isDisjoint(with: item.proteinTags ?? [])
+        }.count
+    }
 
     init(userID: String) {
         self.userID = userID
@@ -79,6 +90,13 @@ struct SavedRestaurantsView: View {
                                     }
                                     if !restaurant.notes.isEmpty {
                                         Text(restaurant.notes).font(.footnote)
+                                    }
+                                    let matches = matchCount(for: restaurant)
+                                    if matches > 0 {
+                                        Label("\(matches) \(matches == 1 ? "dish matches" : "dishes match")",
+                                              systemImage: "star.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(.orange)
                                     }
                                 }
                             }
