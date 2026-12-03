@@ -26,15 +26,17 @@ class UserAccount {
 @Model
 class UserPreferences {
        var userID: String
-       var proteinPreferences: [String]   // Chicken, Steak, Fish, Vegetarian
+       var proteinPreferences: [String]   // Chicken, Steak, Fish, Vegetarian (diet)
+       var cuisinePreferences: [String] = [] //type of food user enjoys
        var diningPriorities: [String]     // Ambiance, Price, Location, Food variety
        var hasCompletedSetup: Bool
        var updatedAt : Date
 
-       init(userID: String, proteinPreferences: [String] = [],
+       init(userID: String, proteinPreferences: [String] = [],cuisinePreferences: [String] = [],
             diningPriorities: [String] = [], hasCompletedSetup: Bool = false) {
            self.userID = userID
            self.proteinPreferences = proteinPreferences
+           self.cuisinePreferences = cuisinePreferences
            self.diningPriorities = diningPriorities
            self.hasCompletedSetup = hasCompletedSetup
            self.updatedAt = Date()

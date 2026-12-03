@@ -16,6 +16,7 @@ struct RecommendationsView: View {
     @Environment(\.openURL) private var openURL
     @Query private var allPreferences: [UserPreferences]
     @Query private var saved: [SavedRestaurant]
+    @State private var useMyTaste = false
     @StateObject private var model = RecommendationsModel()
 
     init(userID: String) {
@@ -32,8 +33,9 @@ struct RecommendationsView: View {
         let lat = model.userLocation?.coordinate.latitude ?? 0
         let lon = model.userLocation?.coordinate.longitude ?? 0
         let proteins = prefs?.proteinPreferences.sorted().joined(separator: ",") ?? ""
+        let cuisines = prefs?.cuisinePreferences.sorted().joined(separator: ",") ?? ""
         let priorities = prefs?.diningPriorities.sorted().joined(separator: ",") ?? ""
-        return "\(lat),\(lon)|\(proteins)|\(priorities)"
+        return "\(lat),\(lon)|\(proteins)|\(cuisines)|\(priorities)|\(useMyTaste)"
     }
 
     var body: some View {
@@ -68,8 +70,15 @@ struct RecommendationsView: View {
             }
             .navigationTitle("For You")
             .toolbar {
-                Button { Task { await reload() } } label: {
-                    Image(systemName: "arrow.clockwise")
+                ToolbarItem(placement: .topBarLeading) {
+                    Toggle("My taste", isOn: $useMyTaste)
+                        .toggleStyle(.button)
+                        .tint(.orange)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await reload() } } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
             }
             .onAppear {
@@ -85,7 +94,7 @@ struct RecommendationsView: View {
                 Section {
                     EmptyView()
                 } footer: {
-                    Text("Based on your taste (\(prefs.proteinPreferences.sorted().joined(separator: ", "))) and what's near you.")
+                    Text("Based on your taste (\((prefs.proteinPreferences + prefs.cuisinePreferences).sorted().joined(separator: ", "))) and what's near you.")
                 }
             }
 
@@ -101,6 +110,10 @@ struct RecommendationsView: View {
 
                         if !rec.matchedProteins.isEmpty {
                             Text("Matches: \(rec.matchedProteins.joined(separator: ", "))")
+                                .font(.footnote)
+                        }
+                        if !rec.matchedCuisines.isEmpty {
+                            Text("Cuisine: \(rec.matchedCuisines.joined(separator: ", "))")
                                 .font(.footnote)
                         }
                         if !rec.address.isEmpty {
@@ -125,9 +138,10 @@ struct RecommendationsView: View {
     }
 
     private func reload() async {
-        guard model.userLocation != nil, let prefs else { return }
-        await model.load(proteins: prefs.proteinPreferences,
-                         priorities: prefs.diningPriorities)
+        guard model.userLocation != nil else { return }
+        await model.load(proteins: useMyTaste ? (prefs?.proteinPreferences ?? []) : [],
+                         cuisines: useMyTaste ? (prefs?.cuisinePreferences ?? []) : [],
+                         priorities: useMyTaste ? (prefs?.diningPriorities ?? []) : [])
     }
 
     private func isSaved(_ rec: Recommendation) -> Bool {

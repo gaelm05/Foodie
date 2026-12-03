@@ -18,6 +18,7 @@ struct Recommendation: Identifiable {
     let website: String?
     let distanceMeters: Double
     let matchedProteins: [String]
+    let matchedCuisines: [String] 
     let score: Double
 }
 
@@ -42,12 +43,21 @@ final class RecommendationsModel: NSObject, ObservableObject, CLLocationManagerD
     @Published var userLocation: CLLocation?
 
     private let locationManager = CLLocationManager()
-
+    //prefences of search categories
     private let proteinQueries: [String: String] = [
         "Chicken": "chicken restaurant",
         "Steak": "steakhouse",
         "Fish": "seafood restaurant",
         "Vegetarian": "vegetarian restaurant"
+    ]
+    
+    private let cuisineQueries: [String: String] = [
+        "French": "french restaurant",
+        "Italian": "italian restaurant",
+        "Mexican": "mexican restaurant",
+        "American": "american restaurant",
+        "Chinese": "chinese restaurant",
+        "Japanese": "japanese restaurant"
     ]
 
     override init() {
@@ -92,7 +102,7 @@ final class RecommendationsModel: NSObject, ObservableObject, CLLocationManagerD
 
     // MARK: Recommendations
 
-    func load(proteins: [String], priorities: [String]) async {
+    func load(proteins: [String],cuisines: [String], priorities: [String]) async {
         guard let location = userLocation else { return }
         state = .loading
 
@@ -102,6 +112,9 @@ final class RecommendationsModel: NSObject, ObservableObject, CLLocationManagerD
 
         var jobs: [(tag: String, query: String)] = proteins.compactMap { protein in
             proteinQueries[protein].map { (protein, $0) }
+        }
+        jobs += cuisines.compactMap { cuisine in
+            cuisineQueries[cuisine].map { (cuisine, $0) }
         }
         jobs.append(("General", "restaurants"))
 
@@ -124,14 +137,19 @@ final class RecommendationsModel: NSObject, ObservableObject, CLLocationManagerD
         let wantsLocation = priorities.contains("Location")
         let wantsVariety = priorities.contains("Food variety")
 
-        let results: [Recommendation] = grouped.compactMap { key, group in
+        let results: [Recommendation] = grouped.compactMap { (key, group) -> Recommendation? in
             guard let first = group.first else { return nil }
-            let matched = Set(group.map(\.tag)).subtracting(["General"]).sorted()
+            let tags = Set(group.map(\.tag))
+            let matched = tags.intersection(proteinQueries.keys).sorted()
+            let matchedCuisines = tags.intersection(cuisineQueries.keys).sorted()
+            // The filter: when cuisines are chosen, drop places no cuisine search found.
+            if !cuisines.isEmpty && matchedCuisines.isEmpty { return nil }
             let distance = CLLocation(latitude: first.latitude, longitude: first.longitude)
                 .distance(from: location)
             let proximity = max(0, 1 - distance / 8000)   // 1 = right here, 0 = 8 km+
 
             var score = Double(matched.count) * 2 + proximity * (wantsLocation ? 3 : 1)
+            score += Double(matchedCuisines.count) * 2  // if double cuisine is found as a match.
             if wantsVariety { score += Double(max(0, matched.count - 1)) }
 
             return Recommendation(
@@ -139,7 +157,7 @@ final class RecommendationsModel: NSObject, ObservableObject, CLLocationManagerD
                 latitude: first.latitude, longitude: first.longitude,
                 phone: group.compactMap(\.phone).first,
                 website: group.compactMap(\.website).first,
-                distanceMeters: distance, matchedProteins: matched, score: score
+                distanceMeters: distance, matchedProteins: matched, matchedCuisines: matchedCuisines, score: score
             )
         }
         .sorted { $0.score > $1.score }

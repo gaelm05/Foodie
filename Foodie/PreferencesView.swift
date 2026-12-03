@@ -16,6 +16,7 @@ struct PreferencesView: View {
 
     @State private var step = 0
     @State private var proteins: Set<String> = []
+    @State private var cuisines: Set<String> = []
     @State private var priorities: Set<String> = []
 
     private let proteinOptions = [
@@ -24,7 +25,16 @@ struct PreferencesView: View {
         (emoji: "🐟", title: "Fish"),
         (emoji: "🥦", title: "Vegetarian")
     ]
-
+    
+    private let cuisineOptions = [
+        (emoji: "🥐", title: "French"),
+        (emoji: "🍝", title: "Italian"),
+        (emoji: "🌮", title: "Mexican"),
+        (emoji: "🍔", title: "American"),
+        (emoji: "🥡", title: "Chinese"),
+        (emoji: "🍣", title: "Japanese")
+    ]
+    
     private let priorityOptions = [
         (emoji: "✨", title: "Ambiance"),
         (emoji: "💵", title: "Price"),
@@ -32,35 +42,56 @@ struct PreferencesView: View {
         (emoji: "🍽️", title: "Food variety")
     ]
 
-    private var isLastStep: Bool { step == 1 }
+    private var isLastStep: Bool { step == 2 }
     private var currentSelectionIsEmpty: Bool {
-        step == 0 ? proteins.isEmpty : priorities.isEmpty
+        switch step {
+        case 0: proteins.isEmpty
+        case 1: cuisines.isEmpty
+        default: priorities.isEmpty
+        }
+    }
+
+    private var title: String {
+        switch step {
+        case 0: "What do you like to eat?"
+        case 1: "Which cuisines do you enjoy?"
+        default: "What matters most when dining out?"
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ProgressView(value: Double(step + 1), total: 2)
+            ProgressView(value: Double(step + 1), total: 3)
                 .tint(.orange)
 
-            Text("Question \(step + 1) of 2")
+            Text("Question \(step + 1) of 3")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            Text(step == 0 ? "What do you like to eat?" : "What matters most when dining out?")
+            Text(title)
                 .font(.title.bold())
+                .fixedSize(horizontal: false, vertical: true)
 
             Text("Pick all that apply.")
                 .foregroundStyle(.secondary)
 
             VStack(spacing: 12) {
-                if step == 0 {
+                switch step {
+                case 0:
                     ForEach(proteinOptions, id: \.title) { option in
                         OptionRow(emoji: option.emoji, title: option.title,
                                   isSelected: proteins.contains(option.title)) {
                             toggle(option.title, in: &proteins)
                         }
                     }
-                } else {
+                case 1:
+                    ForEach(cuisineOptions, id: \.title) { option in
+                        OptionRow(emoji: option.emoji, title: option.title,
+                                  isSelected: cuisines.contains(option.title)) {
+                            toggle(option.title, in: &cuisines)
+                        }
+                    }
+                default:
                     ForEach(priorityOptions, id: \.title) { option in
                         OptionRow(emoji: option.emoji, title: option.title,
                                   isSelected: priorities.contains(option.title)) {
@@ -108,6 +139,7 @@ struct PreferencesView: View {
         .onAppear {
             if let existing = allPreferences.first(where: { $0.userID == userID }) {
                 proteins = Set(existing.proteinPreferences)
+                cuisines = Set(existing.cuisinePreferences)
                 priorities = Set(existing.diningPriorities)
             }
         }
@@ -120,6 +152,7 @@ struct PreferencesView: View {
     private func save() {
         if let existing = allPreferences.first(where: { $0.userID == userID }) {
                 existing.proteinPreferences = Array(proteins)
+                existing.cuisinePreferences = Array(cuisines)
                 existing.diningPriorities = Array(priorities)
                 existing.hasCompletedSetup = true
                 existing.updatedAt = Date()
@@ -127,6 +160,7 @@ struct PreferencesView: View {
                 modelContext.insert(UserPreferences(
                     userID: userID,
                     proteinPreferences: Array(proteins),
+                    cuisinePreferences: Array(cuisines),
                     diningPriorities: Array(priorities),
                     hasCompletedSetup: true
                 ))
