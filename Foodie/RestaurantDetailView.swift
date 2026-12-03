@@ -11,9 +11,18 @@ struct RestaurantDetailView: View {
     @Bindable var restaurant: SavedRestaurant
     @Environment(\.modelContext) private var modelContext
     @State private var showingAddItem = false
-
+    @Query private var allPreferences: [UserPreferences]
+    @State private var onlyMatches = false
+    @State private var editingItem: MenuItem?
+    
+    //private variables
     private var sortedItems: [MenuItem] {
-        restaurant.menuItems.sorted { $0.name < $1.name }
+        let sorted = restaurant.menuItems.sorted {
+            let a = isMatch($0), b = isMatch($1)
+            if a != b { return a }          // matches first
+            return $0.name < $1.name
+        }
+        return onlyMatches ? sorted.filter(isMatch) : sorted
     }
 
     private var mapsURL: URL? {
@@ -24,6 +33,14 @@ struct RestaurantDetailView: View {
             URLQueryItem(name: "q", value: restaurant.name)
         ]
         return components?.url
+    }
+    
+    private var myProteins: Set<String> {
+        Set(allPreferences.first { $0.userID == restaurant.userID }?.proteinPreferences ?? [])
+    }
+
+    private func isMatch(_ item: MenuItem) -> Bool {
+        !myProteins.isDisjoint(with: item.proteinTags ?? [])
     }
 
     var body: some View {
@@ -53,24 +70,19 @@ struct RestaurantDetailView: View {
             }
 
             Section("Menu") {
+                if !myProteins.isEmpty && !restaurant.menuItems.isEmpty {
+                    Toggle("Only dishes I'd like", isOn: $onlyMatches)
+                        .tint(.orange)
+                }
+
                 if sortedItems.isEmpty {
-                    Text("No menu items yet. Tap + to add one.")
+                    Text(onlyMatches ? "No dishes match your picks."
+                                     : "No menu items yet. Tap + to add one.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(sortedItems) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(item.name).font(.headline)
-                                Spacer()
-                                if !item.price.isEmpty {
-                                    Text(item.price).foregroundStyle(.secondary)
-                                }
-                            }
-                            if !item.details.isEmpty {
-                                Text(item.details)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
+                        MenuItemRow(item: item, isMatch: isMatch(item), myProteins: myProteins) {
+                            editingItem = item
                         }
                     }
                     .onDelete(perform: deleteItems)
@@ -84,6 +96,12 @@ struct RestaurantDetailView: View {
         }
         .sheet(isPresented: $showingAddItem) {
             AddMenuItemView(restaurant: restaurant)
+        }
+        .sheet(item: $editingItem) { TagEditorView(item: $0) }
+        .task {
+            for item in restaurant.menuItems where item.proteinTags == nil {
+                item.proteinTags = ProteinTagger.tags(name: item.name, details: item.details)
+            }
         }
     }
 
@@ -118,7 +136,7 @@ struct AddMenuItemView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let item = MenuItem(name: name, price: price, details: details)
+                        let item = MenuItem(name: name, price: price, details: details,proteinTags: ProteinTagger.tags(name: name, details: details))
                         modelContext.insert(item)
                         item.restaurant = restaurant
                         dismiss()
@@ -127,5 +145,95 @@ struct AddMenuItemView: View {
                 }
             }
         }
+    }
+}
+
+private struct MenuItemRow: View {
+    let item: MenuItem
+    let isMatch: Bool
+    let myProteins: Set<String>
+    let onEditTags: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(item.name).font(.headline)
+                if isMatch {
+                    Image(systemName: "star.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                Spacer()
+                if !item.price.isEmpty {
+                    Text(item.price).foregroundStyle(.secondary)
+                }
+            }
+            if !item.details.isEmpty {
+                Text(item.details)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Button(action: onEditTags) {
+                HStack(spacing: 6) {
+                    ForEach(item.proteinTags ?? [], id: \.self) { tag in
+                        let selected = myProteins.contains(tag)
+                        Text(tag)
+                            .font(.caption2.weight(.medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(selected ? Color.orange : Color(.tertiarySystemFill),
+                                        in: Capsule())
+                            .foregroundStyle(selected ? Color.white : Color.primary)
+                    }
+                    if (item.proteinTags ?? []).isEmpty {
+                        Label("Add tag", systemImage: "tag")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+struct TagEditorView: View {
+    let item: MenuItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(ProteinTagger.allTags, id: \.self) { tag in
+                    Button { toggle(tag) } label: {
+                        HStack {
+                            Text(tag).foregroundStyle(.primary)
+                            Spacer()
+                            if (item.proteinTags ?? []).contains(tag) {
+                                Image(systemName: "checkmark").foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(item.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func toggle(_ tag: String) {
+        var tags = item.proteinTags ?? []
+        if let index = tags.firstIndex(of: tag) {
+            tags.remove(at: index)
+        } else {
+            tags.append(tag)
+        }
+        item.proteinTags = tags
     }
 }

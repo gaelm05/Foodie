@@ -170,7 +170,7 @@ struct MenuScanReviewView: View {
         for dish in dishes where dish.isSelected {
             let name = dish.name.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { continue }
-            let item = MenuItem(name: name, price: dish.price, details: dish.details)
+            let item = MenuItem(name: name, price: dish.price, details: dish.details,proteinTags: ProteinTagger.tags(name: name, details: dish.details))
             modelContext.insert(item)
             item.restaurant = target
         }

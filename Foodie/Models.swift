@@ -76,11 +76,13 @@ class MenuItem {
     var name: String
     var price: String
     var details: String
+    var proteinTags: [String]?
     var restaurant: SavedRestaurant?
 
-    init(name: String, price: String = "", details: String = "") {
+    init(name: String, price: String = "", details: String = "", proteinTags: [String]? = nil) {
         self.name = name
         self.price = price
         self.details = details
+        self.proteinTags = proteinTags
     }
 }
