@@ -195,6 +195,9 @@
 			);
 			mainGroup = BA57274E30A55D2B00BB33D8;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BA5727C030C764EB00BB33D8 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BA57275830A55D2B00BB33D8 /* Products */;
 			projectDirPath = "";
@@ -582,6 +585,17 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BA5727C030C764EB00BB33D8 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 	};
 	rootObject = BA57274F30A55D2B00BB33D8 /* Project object */;
 }
