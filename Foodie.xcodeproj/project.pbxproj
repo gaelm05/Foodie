@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BA5727C930C770F200BB33D8 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = BA5727C830C770F200BB33D8 /* Supabase */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		BA57276730A55D2D00BB33D8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA5727C930C770F200BB33D8 /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -78,6 +83,7 @@
 				BA57275930A55D2B00BB33D8 /* Foodie */,
 				BA57276930A55D2D00BB33D8 /* FoodieTests */,
 				BA57277330A55D2D00BB33D8 /* FoodieUITests */,
+				BA5727C730C770F200BB33D8 /* Frameworks */,
 				BA57275830A55D2B00BB33D8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -90,6 +96,13 @@
 				BA57277030A55D2D00BB33D8 /* FoodieUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		BA5727C730C770F200BB33D8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -112,6 +125,7 @@
 			);
 			name = Foodie;
 			packageProductDependencies = (
+				BA5727C830C770F200BB33D8 /* Supabase */,
 			);
 			productName = Foodie;
 			productReference = BA57275730A55D2B00BB33D8 /* Foodie.app */;
@@ -596,6 +610,14 @@
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BA5727C830C770F200BB33D8 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BA5727C030C764EB00BB33D8 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = BA57274F30A55D2B00BB33D8 /* Project object */;
 }
