@@ -1,3 +1,11 @@
+//
+//  PreferencesRow.swift
+//  Foodie
+//
+//  Created by gael martinez on 12/10/26.
+//
+
+
 import Foundation
 import Supabase
 

@@ -164,7 +164,25 @@ struct PreferencesView: View {
                     diningPriorities: Array(priorities),
                     hasCompletedSetup: true
                 ))
+
             }
+        
+        let row = PreferencesRow(
+            userId: userID,
+            proteinPreferences: Array(proteins),
+            cuisinePreferences: Array(cuisines),
+            diningPriorities: Array(priorities),
+            hasCompletedSetup: true
+        )
+        Task {
+            do {
+                try await PreferencesService.save(row)
+                print("Preferences uploaded for", userID)
+            } catch {
+                print("Preferences upload failed:", error)
+            }
+        }
+
             if isEditing { dismiss() }
         }
 }

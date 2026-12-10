@@ -4,6 +4,8 @@ import SwiftData
 struct ContentView: View {
     @StateObject private var auth = AuthService()
     @Query private var preferences: [UserPreferences]
+    @Environment(\.modelContext) private var modelContext
+    @State private var syncedUserID: String?
 
 
     @State private var email = ""
@@ -16,7 +18,9 @@ struct ContentView: View {
                 if auth.isLoading {
                     ProgressView()
                 } else if let userID = auth.userID {
-                    if preferences.first(where: { $0.userID == userID })?.hasCompletedSetup == true {
+                    if syncedUserID != userID {
+                        ProgressView("Loading your profile…")
+                    } else if preferences.first(where: { $0.userID == userID })?.hasCompletedSetup == true {
                         MainTabView(userID: userID, onLogout: logout)
                     } else {
                         PreferencesView(userID: userID)
@@ -26,6 +30,11 @@ struct ContentView: View {
                 }
             }
             .task { await auth.restoreSession() }
+            .task(id: auth.userID) {
+                guard let id = auth.userID else { syncedUserID = nil; return }
+                await pullPreferences(for: id)
+                syncedUserID = id
+            }
         }
 
 
@@ -122,6 +131,44 @@ struct ContentView: View {
                 isSignUp = false
                 Task { await auth.logOut() }
             }
+        private func pullPreferences(for userID: String) async {
+            let local = preferences.first { $0.userID == userID }
+
+            let remote: PreferencesRow?
+            do {
+                remote = try await PreferencesService.fetch(userID: userID)
+            } catch {
+                // Offline or error: fall back to whatever is stored locally.
+                return
+            }
+
+            if let remote {
+                if let local {
+                    local.proteinPreferences = remote.proteinPreferences
+                    local.cuisinePreferences = remote.cuisinePreferences
+                    local.diningPriorities = remote.diningPriorities
+                    local.hasCompletedSetup = remote.hasCompletedSetup
+                } else {
+                    modelContext.insert(UserPreferences(
+                        userID: userID,
+                        proteinPreferences: remote.proteinPreferences,
+                        cuisinePreferences: remote.cuisinePreferences,
+                        diningPriorities: remote.diningPriorities,
+                        hasCompletedSetup: remote.hasCompletedSetup
+                    ))
+                }
+            } else if let local, local.hasCompletedSetup {
+                // Finished the survey before sync existed: upload it once.
+                try? await PreferencesService.save(PreferencesRow(
+                    userId: userID,
+                    proteinPreferences: local.proteinPreferences,
+                    cuisinePreferences: local.cuisinePreferences,
+                    diningPriorities: local.diningPriorities,
+                    hasCompletedSetup: true
+                ))
+            }
+        }
+    
 }
 
 #Preview {
