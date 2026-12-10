@@ -9,5 +9,8 @@ import Supabase
 
 let supabase = SupabaseClient(
     supabaseURL: URL(string: Secrets.supabaseURL)!,
-    supabaseKey: Secrets.supabasePublishableKey
+    supabaseKey: Secrets.supabasePublishableKey,
+    options: SupabaseClientOptions(
+           auth: .init(emitLocalSessionAsInitialSession: true)
+       )
 )

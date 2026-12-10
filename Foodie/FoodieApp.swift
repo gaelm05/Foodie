@@ -12,7 +12,6 @@ import SwiftData
 struct FoodieApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            UserAccount.self,
             SavedRestaurant.self,
             UserPreferences.self,
             MenuItem.self,

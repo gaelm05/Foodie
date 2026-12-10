@@ -8,20 +8,6 @@
 import Foundation
 import SwiftData
 
-@Model
-class UserAccount {
-    @Attribute(.unique) var email: String
-    var passwordHash: String
-    var salt: String
-    var createdAt: Date
-
-    init(email: String, passwordHash: String, salt: String) {
-        self.email = email
-        self.passwordHash = passwordHash
-        self.salt = salt
-        self.createdAt = Date()
-    }
-}
 
 @Model
 class UserPreferences {

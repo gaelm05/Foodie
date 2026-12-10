@@ -2,30 +2,32 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
+    @StateObject private var auth = AuthService()
     @Query private var preferences: [UserPreferences]
 
-    // Remembers who is logged in across app launches
-    @AppStorage("currentUserID") private var currentUserID = ""
 
     @State private var email = ""
     @State private var password = ""
     @State private var isSignUp = false
-    @State private var errorMessage: String?
-
-    private var currentPreferences: UserPreferences? {
-        preferences.first { $0.userID == currentUserID }
-    }
+    @State private var localError: String?
 
     var body: some View {
-        if currentUserID.isEmpty {
-            authForm
-        } else if currentPreferences?.hasCompletedSetup == true {
-            MainTabView(userID: currentUserID, onLogout: logout)
-        } else {
-            PreferencesView(userID: currentUserID)
+            Group {
+                if auth.isLoading {
+                    ProgressView()
+                } else if let userID = auth.userID {
+                    if preferences.first(where: { $0.userID == userID })?.hasCompletedSetup == true {
+                        MainTabView(userID: userID, onLogout: logout)
+                    } else {
+                        PreferencesView(userID: userID)
+                    }
+                } else {
+                    authForm
+                }
+            }
+            .task { await auth.restoreSession() }
         }
-    }
+
 
     private var authForm: some View {
         VStack(spacing: 20) {
@@ -49,31 +51,38 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 SecureField("Password", text: $password)
-                    .textContentType(isSignUp ? .newPassword : .password)
+                    .textContentType(.oneTimeCode) //TODO: Restore .password before official release.
                     .padding()
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
-            if let errorMessage {
-                Text(errorMessage).font(.footnote).foregroundStyle(.red)
-            }
+            if let message = localError ?? auth.errorMessage {
+                            Text(message).font(.footnote).foregroundStyle(.red)
+                        }
 
-            Button(action: isSignUp ? signUp : logIn) {
-                Text(isSignUp ? "Create Account" : "Log In")
+            Button(action: submit) {
+                Group {
+                        if auth.isWorking {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text(isSignUp ? "Create Account" : "Log In")
+                        }
+                    }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(.orange)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
-            }
-            .disabled(email.isEmpty || password.isEmpty)
+                }
+            .disabled(email.isEmpty || password.isEmpty || auth.isWorking)
             .opacity(email.isEmpty || password.isEmpty ? 0.5 : 1)
 
             Button(isSignUp ? "Already have an account? Log in" : "Don't have an account? Sign up") {
                 isSignUp.toggle()
-                errorMessage = nil
+                localError = nil
+                auth.errorMessage = nil
             }
             .font(.footnote)
 
@@ -82,65 +91,41 @@ struct ContentView: View {
         .padding(.horizontal, 24)
     }
 
-    private func findAccount(email: String) -> UserAccount? {
-        let descriptor = FetchDescriptor<UserAccount>(
-            predicate: #Predicate { $0.email == email }
-        )
-        return try? modelContext.fetch(descriptor).first
-    }
+    private func submit() {
+            let cleanEmail = email.trimmingCharacters(in: .whitespaces).lowercased()
+            localError = nil
 
-    private func signUp() {
-        let cleanEmail = email.trimmingCharacters(in: .whitespaces).lowercased()
-
-        guard cleanEmail.contains("@"), cleanEmail.contains(".") else {
-            errorMessage = "Enter a valid email address."
-            return
-        }
-        guard password.count >= 8 else {
-            errorMessage = "Password must be at least 8 characters."
-            return
-        }
-        guard findAccount(email: cleanEmail) == nil else {
-            errorMessage = "An account with that email already exists."
-            return
-        }
-
-        let salt = PasswordHasher.makeSalt()
-        let account = UserAccount(
-            email: cleanEmail,
-            passwordHash: PasswordHasher.hash(password, salt: salt),
-            salt: salt
-        )
-        modelContext.insert(account)
-        startSession(for: cleanEmail)
-    }
-
-    private func logIn() {
-        let cleanEmail = email.trimmingCharacters(in: .whitespaces).lowercased()
-
-        guard let account = findAccount(email: cleanEmail),
-              PasswordHasher.hash(password, salt: account.salt) == account.passwordHash
-        else {
-            errorMessage = "Incorrect email or password."
-            return
-        }
-        startSession(for: cleanEmail)
-    }
-
-    private func startSession(for userEmail: String) {
-        errorMessage = nil
-        password = ""
-        email = ""
-        withAnimation { currentUserID = userEmail }
-    }
-
-    private func logout() {
-        withAnimation { currentUserID = "" }
-    }
+            if isSignUp {
+                guard cleanEmail.contains("@"), cleanEmail.contains(".") else {
+                    localError = "Enter a valid email address."
+                    return
+                }
+                guard password.count >= 8 else {
+                    localError = "Password must be at least 8 characters."
+                    return
+                }
+            }
+        Task {
+                    if isSignUp {
+                        await auth.signUp(email: cleanEmail, password: password)
+                    } else {
+                        await auth.logIn(email: cleanEmail, password: password)
+                    }
+                    if auth.userID != nil {
+                        email = ""
+                        password = ""
+                    }
+                }
+            }
+        
+        private func logout() {
+                isSignUp = false
+                Task { await auth.logOut() }
+            }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: [UserAccount.self, SavedRestaurant.self, UserPreferences.self],
-                        inMemory: true)
+        .modelContainer(for: [SavedRestaurant.self, UserPreferences.self, MenuItem.self],
+                                inMemory: true)
 }
