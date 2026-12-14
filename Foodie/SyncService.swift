@@ -8,7 +8,7 @@
 import Foundation
 import SwiftData
 import Supabase
-
+//used to ensure syncing of data from app to database
 nonisolated struct RestaurantRow: Codable, Sendable {
     let id: String
     let userId: String
