@@ -43,6 +43,7 @@ class SavedRestaurant {
     var website: String?
     @Relationship(deleteRule: .cascade, inverse: \MenuItem.restaurant)
     var menuItems: [MenuItem] = []
+    var remoteID: String = UUID().uuidString.lowercased()
 
     init(userID: String, name: String, address: String = "", cuisine: String = "",
          notes: String = "", dateSaved: Date = Date(), hasVisited: Bool = false,
@@ -66,6 +67,7 @@ class MenuItem {
     var details: String
     var proteinTags: [String]?
     var restaurant: SavedRestaurant?
+    var remoteID: String = UUID().uuidString.lowercased()
 
     init(name: String, price: String = "", details: String = "", proteinTags: [String]? = nil) {
         self.name = name

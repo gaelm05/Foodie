@@ -174,6 +174,7 @@ struct MenuScanReviewView: View {
             modelContext.insert(item)
             item.restaurant = target
         }
+        Task { await SyncService.pushAll(userID: userID, context: modelContext) }
         dismiss()
     }
     private func select(_ suggestion: MKLocalSearchCompletion) {

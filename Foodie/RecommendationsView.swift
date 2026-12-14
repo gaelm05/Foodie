@@ -156,5 +156,6 @@ struct RecommendationsView: View {
         restaurant.phoneNumber = rec.phone
         restaurant.website = rec.website
         modelContext.insert(restaurant)
+        Task { await SyncService.pushAll(userID: userID, context: modelContext) }
     }
 }

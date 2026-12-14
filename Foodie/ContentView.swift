@@ -34,6 +34,8 @@ struct ContentView: View {
                 guard let id = auth.userID else { syncedUserID = nil; return }
                 await pullPreferences(for: id)
                 syncedUserID = id
+                await SyncService.pull(userID: id, context: modelContext)
+                await SyncService.pushAll(userID: id, context: modelContext)
             }
         }
 

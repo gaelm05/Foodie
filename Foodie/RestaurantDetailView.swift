@@ -103,11 +103,16 @@ struct RestaurantDetailView: View {
                 item.proteinTags = ProteinTagger.tags(name: item.name, details: item.details)
             }
         }
+        .onDisappear {
+                    Task { await SyncService.pushAll(userID: restaurant.userID, context: modelContext) }
+                }
     }
 
     private func deleteItems(at offsets: IndexSet) {
         let items = sortedItems
+        let ids = offsets.map { items[$0].remoteID }
         for index in offsets { modelContext.delete(items[index]) }
+        Task { for id in ids { await SyncService.deleteMenuItem(remoteID: id) } }
     }
 }
 
@@ -139,6 +144,7 @@ struct AddMenuItemView: View {
                         let item = MenuItem(name: name, price: price, details: details,proteinTags: ProteinTagger.tags(name: name, details: details))
                         modelContext.insert(item)
                         item.restaurant = restaurant
+                        Task { await SyncService.pushAll(userID: restaurant.userID, context: modelContext) }
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

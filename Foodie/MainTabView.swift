@@ -103,14 +103,15 @@ struct SavedRestaurantsView: View {
                             .swipeActions(edge: .leading) {
                                 Button(restaurant.hasVisited ? "Unvisit" : "Visited") {
                                     restaurant.hasVisited.toggle()
+                                    Task { await SyncService.pushAll(userID: userID, context: modelContext) }
                                 }
                                 .tint(.green)
                             }
                         }
                         .onDelete { offsets in
-                            for index in offsets {
-                                modelContext.delete(restaurants[index])
-                            }
+                            let ids = offsets.map { restaurants[$0].remoteID }
+                            for index in offsets { modelContext.delete(restaurants[index]) }
+                            Task { for id in ids { await SyncService.deleteRestaurant(remoteID: id) } }
                         }
                     }
                 }
@@ -203,6 +204,7 @@ struct AddRestaurantView: View {
                             restaurant.phoneNumber = phoneNumber
                             restaurant.website = website
                             modelContext.insert(restaurant)
+                            Task { await SyncService.pushAll(userID: userID, context: modelContext) }
                             dismiss()
                         }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
