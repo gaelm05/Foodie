@@ -7,7 +7,7 @@
 import SwiftUI
 import SwiftData
 import MapKit
-
+//menu scan review user can add to a saved restuarant or search for the one they are at.
 struct MenuScanReviewView: View {
     let userID: String
     @Environment(\.modelContext) private var modelContext
