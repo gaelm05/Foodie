@@ -9,7 +9,7 @@
 import SwiftUI
 import PhotosUI
 import VisionKit
-
+//to open the menu scanner user can upload photos (mainly for sim testing) or use camera
 struct MenuScanButton: View {
     let userID: String
 

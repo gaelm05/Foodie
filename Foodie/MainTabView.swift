@@ -27,7 +27,7 @@ struct MainTabView: View {
         .tint(.orange)
     }
 }
-
+//saved restaurant struct user should be able to get matched menu items from prefences
 struct SavedRestaurantsView: View {
     let userID: String
     @Environment(\.modelContext) private var modelContext
@@ -129,7 +129,7 @@ struct SavedRestaurantsView: View {
         }
     }
 }
-
+//adding a restaurant, the apps search function essentially
 struct AddRestaurantView: View {
     let userID: String
         @Environment(\.modelContext) private var modelContext
@@ -229,7 +229,8 @@ struct AddRestaurantView: View {
         }
     }
 
-
+//profile view should be able to sign out and edit prefences
+// TODO: Delete account
 struct ProfileView: View {
     let userID: String
     var onLogout: () -> Void

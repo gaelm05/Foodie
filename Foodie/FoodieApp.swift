@@ -7,7 +7,7 @@
 
 import SwiftUI
 import SwiftData
-
+//Foodie app layout 
 @main
 struct FoodieApp: App {
     var sharedModelContainer: ModelContainer = {

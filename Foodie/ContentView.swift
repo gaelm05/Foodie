@@ -39,7 +39,7 @@ struct ContentView: View {
             }
         }
 
-
+    //authetication form
     private var authForm: some View {
         VStack(spacing: 20) {
             Spacer()
@@ -101,7 +101,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 24)
     }
-
+    //log in  submission
     private func submit() {
             let cleanEmail = email.trimmingCharacters(in: .whitespaces).lowercased()
             localError = nil
@@ -128,7 +128,7 @@ struct ContentView: View {
                     }
                 }
             }
-        
+        //logging out function
         private func logout() {
                 isSignUp = false
                 Task { await auth.logOut() }
